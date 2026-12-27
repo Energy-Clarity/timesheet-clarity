@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timesheet Clarity</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f5f6,#14191c);--card:light-dark(#fff,#1c2327);--ink:light-dark(#182126,#e6ebed);
+  --soft:light-dark(#5a6870,#9aa8af);--line:light-dark(#dbe1e4,#303a40);--accent:light-dark(#0b6469,#62c3c6);
+  --on:light-dark(#fff,#0d2324);--tint:light-dark(#e4f0f0,#1d3436);--warn:light-dark(#8a5200,#e9b25c);--bad:light-dark(#a8291f,#f0897f)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+.bar,main{max-width:1060px;margin:auto;padding:0 20px}
+.bar{display:flex;align-items:center;gap:14px;min-height:58px;flex-wrap:wrap}
+.bar b{font-size:16px}
+#logo{max-height:36px;max-width:150px;object-fit:contain;border-radius:4px;background:light-dark(transparent,#fff);margin-right:-4px}
+.tool{color:var(--accent);font-weight:650;white-space:nowrap;padding-left:14px;border-left:1px solid var(--line)}
+nav{display:flex;gap:2px;flex:1;flex-wrap:wrap}
+nav button{border:0;background:none;color:var(--soft);padding:8px 12px}
+nav button[aria-current=page]{color:var(--accent);background:var(--tint);font-weight:600}
+main{padding-top:24px;padding-bottom:40px}
+footer{padding:0 20px 28px;text-align:center;font-size:13px;color:var(--soft)}
+h1{font-size:24px;margin:0;line-height:1.2}
+h2{font-size:16px;margin:30px 0 10px}
+button,.btn{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;padding:7px 13px;text-decoration:none;display:inline-block;white-space:nowrap}
+button:hover,.btn:hover{border-color:var(--accent)}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+button.bad{color:var(--bad)}
+button.link,a.link{border:0;background:none;padding:3px 0;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.head .push{margin-left:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-size:13px;font-weight:600;color:var(--soft);text-align:left}
+th,td{padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child>td{border-bottom:0}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tfoot td{font-weight:650;border-top:2px solid var(--line)}
+.soft{color:var(--soft)}.small{font-size:13px}.warn{color:var(--warn)}
+.day{display:grid;grid-template-columns:92px 1fr 40px;align-items:start;border-bottom:1px solid var(--line);padding:4px 10px 4px 14px;min-height:42px}
+.day:last-child{border:0}
+.day.off{background:var(--bg)}
+.day.today{box-shadow:inset 4px 0 var(--accent)}
+.day>span{padding-top:6px;font-variant-numeric:tabular-nums}
+.day.off>span{color:var(--soft)}
+.add{border-color:transparent;background:none;color:var(--accent);padding:2px 0;font-size:20px;line-height:28px;width:36px}
+.entry{display:grid;grid-template-columns:minmax(120px,1.5fr) 62px 1fr 104px 84px;gap:12px;width:100%;text-align:left;border:0;background:none;border-radius:6px;padding:6px 8px;align-items:baseline}
+.entry:hover{background:var(--tint)}
+.entry>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.entry .n{text-align:right}
+.group{margin-bottom:14px}
+.group>.top{display:flex;gap:10px 26px;align-items:center;padding:14px 16px;flex-wrap:wrap}
+.group h3{margin:0;font-size:17px}
+.group .sum{margin-left:auto;font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
+.group .foot{display:flex;gap:8px 18px;padding:0 16px 14px;flex-wrap:wrap;align-items:center}
+.group .foot .main{margin-left:auto}
+.group .lines{border-top:1px solid var(--line)}
+.cal td{padding:3px 6px}.cal td:first-child{padding-left:14px;white-space:nowrap;font-variant-numeric:tabular-nums}.cal th{padding:9px 6px}.cal th:first-child{padding-left:14px}.cal td:last-child{padding-right:12px;width:1%}
+.cal tfoot td{padding-top:10px;padding-bottom:10px}
+.cal input,.cal select{min-width:0;min-height:34px;border-color:transparent;background:transparent}
+.cal tbody tr:hover :is(input,select):enabled,.cal :is(input,select):focus{border-color:var(--line);background:var(--bg)}
+.cal .num{width:78px}.cal .num input{text-align:right}.cal .loc{width:225px}.cal .com{min-width:170px}
+.cal tr.off{background:light-dark(#e6eaec,#11171a)}.cal tr.off td:first-child{color:var(--soft)}
+.cal tr.today td:first-child{box-shadow:inset 4px 0 var(--accent);font-weight:650}
+.cal tr.blank select:not(:focus){color:transparent}.cal tr.blank:hover select{color:var(--soft)}
+.cal tr.wrong input{border-color:var(--bad)}.cal :disabled{color:var(--soft);opacity:1;-webkit-text-fill-color:currentColor}
+.clients{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));align-items:start}
+.clients .card{padding:14px}.clients .row{display:grid;grid-template-columns:1fr 112px auto auto;gap:10px;align-items:end;margin-bottom:8px}.clients td,.clients th{padding:5px 6px}
+.hol{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.empty{padding:34px 20px;text-align:center;color:var(--soft)}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);width:min(480px,calc(100vw - 24px));padding:22px}
+dialog::backdrop{background:#0b1416a0}
+dialog h2{margin:0 0 16px;font-size:19px}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.f .w{grid-column:1/-1}
+label{display:block;font-size:13px;color:var(--soft)}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;width:100%;margin-top:3px;min-height:40px}
+input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--accent);vertical-align:middle}
+td input,td select{margin:0;min-height:36px;padding:5px 8px;min-width:90px}
+select.auto{width:auto;margin:0}
+.acts{display:flex;gap:10px;margin-top:20px}.acts .push{margin-left:auto}
+.err{color:var(--bad);margin:12px 0 0}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;z-index:9;max-width:90vw}
+input[type=file]{padding:6px 8px}
+@media(max-width:720px){.bar{gap:8px 14px;padding-top:8px;padding-bottom:8px}nav{order:9;flex-basis:100%}.bar b{flex:1}.tool{order:-1;flex-basis:100%;border:0;padding:0}.entry{grid-template-columns:1fr auto;gap:0 12px}.entry .x{display:none}.day{grid-template-columns:62px 1fr 36px}}
+</style>
+</head>
+<body>
+<header><div class="bar"><img id="logo" alt="" hidden><b id="company"></b><nav id="nav"></nav><button class="main" data-do="new">Log hours</button><button data-do="stop">Stop</button><span class="tool">Timesheet Clarity</span></div></header>
+<main id="main"></main>
+<footer>© 2026 Energy Clarity BV</footer>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), main=$("#main"), dlg=$("#dlg");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const nf=(a,b)=>new Intl.NumberFormat("nl-BE",{minimumFractionDigits:a,maximumFractionDigits:b,useGrouping:"always"});
+const F2=nf(2,2),F0=nf(0,2),F4=nf(0,4), eur=x=>"€ "+F2.format(x), hrs=x=>F0.format(x)+" h", inp=x=>x?String(x).replace(".",","):"";
+const MON="January February March April May June July August September October November December".split(" ");
+const utc=d=>new Date(d+"T00:00:00Z"), iso=d=>d.toISOString().slice(0,10);
+const nice=d=>d?d.split("-").reverse().join("/"):"", wd=d=>["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][utc(d).getUTCDay()];
+const mname=m=>MON[m.slice(5)-1]+" "+m.slice(0,4);
+const shift=(m,n)=>iso(new Date(Date.UTC(+m.slice(0,4),m.slice(5)-1+n,1))).slice(0,7);
+const lastDay=m=>iso(new Date(Date.UTC(+m.slice(0,4),+m.slice(5),0)));
+const sum=(a,k)=>a.reduce((t,e)=>t+e[k],0);
+const by=(a,f)=>{const m=new Map();for(const e of a){const k=f(e);m.has(k)?m.get(k).push(e):m.set(k,[e])}return m};
+let S, tab="hours", month, year, lastClient, calClient, queue=Promise.resolve(), openGroups=new Set(), unticked=new Set();
+
+async function call(path,body){
+  let r,j;
+  try{r=await fetch("/api/"+path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});j=await r.json()}
+  catch{throw Error("The app is not running. Start it again with start.command (macOS) or start.bat (Windows).")}
+  if(!r.ok)throw Error(j.error);
+  S=j;month??=S.today.slice(0,7);year??=S.today.slice(0,4);calClient??=startClient();return j.saved;
+}
+async function api(path,body){await queue;await call(path,body);render()}
+function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3500)}
+const pdf=(c,m,a,t)=>`<a class="link small" href="/pdf?client=${c}&month=${m}${a?"&"+a+"=1":""}">${t}</a>`;
+const rateOn=(id,d)=>S.rates.filter(r=>r.client_id==id&&r.start<=d).at(-1)?.rate;
+const client=id=>S.clients.find(c=>c.id==id);
+const extra=e=>e.km_eur+e.expense;
+
+/* ---------- views ---------- */
+function groups(){
+  const g=by(S.entries.filter(e=>!e.invoice_id),e=>{
+    const q=client(e.client_id).billing=="quarter";
+    return e.client_id+"|"+(q?e.date.slice(0,4)+"-Q"+Math.ceil(e.date.slice(5,7)/3):e.date.slice(0,7))});
+  return [...g].map(([key,lines])=>{const p=key.split("|")[1],q=p.includes("Q");
+    const end=q?lastDay(p.slice(0,4)+"-"+String(p.slice(6)*3).padStart(2,"0")):lastDay(p);
+    return{key,lines,end,name:lines[0].client,id:lines[0].client_id,period:q?p.slice(5)+" "+p.slice(0,4):mname(p)}})
+    .sort((a,b)=>a.end.localeCompare(b.end)||a.name.localeCompare(b.name));
+}
+const V={
+hours(){
+  if(calClient!="all"&&!client(calClient))calClient="all";
+  const inMonth=new Set(S.entries.filter(e=>e.date.startsWith(month)).map(e=>e.client_id));
+  return `<div class="head"><button data-do="month" data-n="-1" aria-label="Previous month">‹</button><h1>${mname(month)}</h1>
+    <button data-do="month" data-n="1" aria-label="Next month">›</button><select class="auto" data-cal aria-label="Client">${S.clients.filter(c=>c.active||inMonth.has(c.id)||c.id==calClient).map(c=>`<option value="${c.id}" ${c.id==calClient?"selected":""}>${esc(c.name)}`).join("")}<option value="all" ${calClient=="all"?"selected":""}>All clients</select>${month!=S.today.slice(0,7)?`<button data-do="month" data-n="0">This month</button>`:""}
+    <button class="push" data-do="fill">Fill workdays</button></div>
+  ${calClient=="all"?V.overview():V.calendar()}<div id="sum">${V.summary()}</div>`;
+},
+calendar(){
+  let h="";
+  for(let i=1,n=+lastDay(month).slice(8);i<=n;i++){const d=month+"-"+String(i).padStart(2,"0");
+    const es=S.entries.filter(e=>e.date==d&&e.client_id==calClient);
+    (es.length?es:[null]).forEach((e,k)=>h+=calRow(d,e,k))}
+  return `<div class="card"><table class="cal"><thead><tr><th>Day<th class="n">Hours<th>Location<th class="n">Km<th class="n">Transport<th class="n">Other cost<th>Comment<th class="n">Amount<th></thead><tbody>${h}</tbody><tfoot id="calfoot">${calFoot()}</tfoot></table></div>
+  <p class="soft small">Saved as you type. Enter jumps to the next day. Clear a line to remove it. Transport is km times the km rate for that date; other cost is a fixed amount, such as a train ticket.</p>`;
+},
+overview(){
+  const es=S.entries.filter(e=>e.date.startsWith(month)), days=by(es,e=>e.date);
+  let list="";
+  for(let i=1,n=+lastDay(month).slice(8);i<=n;i++){
+    const d=month+"-"+String(i).padStart(2,"0"),w=wd(d);
+    list+=`<div class="day ${isOff(d)?"off":""} ${d==S.today?"today":""}"><span>${w} ${i}</span><div>${hol(d)?`<div class="soft small" style="padding:8px 8px 4px">${esc(hol(d))}</div>`:""}${(days.get(d)||[]).map(e=>
+      `<button class="entry" data-do="edit" data-id="${e.id}"><span>${esc(e.client)}</span><span class="n">${hrs(e.hours)}</span>
+       <span class="x soft small">${esc(e.location_label)}${e.km?", "+F0.format(e.km)+" km":""}${e.note?", "+esc(e.note):""}</span>
+       <span class="n x">${eur(e.total)}</span><span class="x small soft">${e.invoice_id?"Invoiced":e.date>S.today?"Planned":""}</span></button>`).join("")}</div>
+      <button class="add" data-do="new" data-date="${d}" aria-label="Log hours on ${nice(d)}">+</button></div>`;
+  }
+  return `<div class="card">${list}</div>`;
+},
+summary(){
+  const es=S.entries.filter(e=>e.date.startsWith(month));
+  const rows=[...by(es,e=>e.client_id)].sort((a,b)=>sum(b[1],"total")-sum(a[1],"total"));
+  return rows.length?`<h2>${mname(month)} per client</h2><div class="card"><table><thead><tr><th>Client<th class="n">Hours<th class="n">Hours (EUR)<th class="n">Travel, other<th class="n">Total<th>Timesheet PDF</thead><tbody>
+    ${rows.map(([id,l])=>`<tr><td>${esc(l[0].client)}<td class="n">${F0.format(sum(l,"hours"))}<td class="n">${F2.format(sum(l,"hours_eur"))}<td class="n">${l.some(extra)?F2.format(l.reduce((t,e)=>t+extra(e),0)):""}<td class="n">${F2.format(sum(l,"total"))}<td style="white-space:nowrap">${l.some(e=>e.hours||e.total)?pdf(id,month,"","Hours only")+" &nbsp; "+(l.some(e=>e.note)?pdf(id,month,"comments","With comments")+" &nbsp; ":"")+pdf(id,month,"amounts","With amounts"):""}`).join("")}
+    </tbody><tfoot><tr><td>Total<td class="n">${F0.format(sum(es,"hours"))}<td class="n">${F2.format(sum(es,"hours_eur"))}<td class="n">${F2.format(es.reduce((t,e)=>t+extra(e),0))}<td class="n">${F2.format(sum(es,"total"))}<td></tfoot></table></div>`:"";
+},
+invoice(){
+  const g=groups(), all=g.flatMap(x=>x.lines);
+  return `<div class="head"><h1>To invoice</h1><h1 class="push">${eur(sum(all,"total"))}</h1></div>
+  ${g.map(x=>{
+    const sel=x.lines.filter(e=>!unticked.has(e.id)), fut=x.lines.filter(e=>e.date>S.today&&e.hours), open=openGroups.has(x.key);
+    const kms=sum(sel,"km"),oth=sum(sel,"expense");
+    return `<section class="card group"><div class="top"><div><h3>${esc(x.name)}</h3><span class="soft">${x.period}</span></div>
+      <div class="soft small">${hrs(sum(sel,"hours"))}: ${eur(sum(sel,"hours_eur"))}${kms?`<br>${F0.format(kms)} km: ${eur(sum(sel,"km_eur"))}`:""}${oth?`<br>Other: ${eur(oth)}`:""}</div>
+      ${fut.length?`<div class="warn small">Includes ${hrs(sum(fut,"hours"))} planned after today</div>`:x.end>=S.today?`<div class="soft small">Period still running</div>`:""}
+      <div class="sum">${eur(sum(sel,"total"))}</div></div>
+      <div class="foot"><button class="link small" data-do="toggle" data-key="${x.key}" aria-expanded="${open}">${open?"Hide":"Show"} ${x.lines.length} line${x.lines.length>1?"s":""}</button>
+      ${[...new Set(x.lines.filter(e=>e.hours||e.total).map(e=>e.date.slice(0,7)))].map(m=>pdf(x.id,m,"","PDF "+mname(m))).join("")}
+      <button class="main" data-do="mark" data-key="${x.key}" ${sel.length?"":"disabled"}>Mark as invoiced</button></div>
+      ${open?`<div class="lines"><table><tbody>${x.lines.map(e=>`<tr><td style="width:30px"><input type="checkbox" data-tick="${e.id}" ${unticked.has(e.id)?"":"checked"} aria-label="Include ${nice(e.date)}">
+        <td>${wd(e.date)} ${nice(e.date)}<td class="n">${hrs(e.hours)}<td class="n">${eur(e.rate)}/h<td class="soft small">${esc(e.location_label)}${e.km?", "+F0.format(e.km)+" km":""}${e.expense?", other "+eur(e.expense):""}${e.note?", "+esc(e.note):""}<td class="n">${eur(e.total)}`).join("")}</table></div>`:""}</section>`}).join("")||`<div class="card empty">Nothing to invoice. Everything logged so far has been invoiced.</div>`}`;
+},
+invoiced(){
+  const lines=by(S.entries.filter(e=>e.invoice_id),e=>e.invoice_id);
+  const list=S.invoices.map(i=>{const l=lines.get(i.id)||[];const a=l[0]?.date||i.date||"",b=l.at(-1)?.date||a;
+    return{...i,l,a,b,paid:i.amount??sum(l,"total"),ms:[...new Set(l.map(e=>e.date.slice(0,7)))]}}).sort((x,y)=>y.b.localeCompare(x.b)||y.id-x.id);
+  const years=[...new Set([...list.map(i=>i.b.slice(0,4)),year])].sort().reverse();
+  const L=list.filter(i=>i.b.startsWith(year)), total=L.reduce((t,i)=>t+i.paid,0);
+  // What an hour really brought in: the invoiced amount without travel and other costs, over the hours.
+  const perHour=is=>{const l=is.flatMap(i=>i.l),h=sum(l,"hours");return h?(is.reduce((t,i)=>t+i.paid,0)-l.reduce((t,e)=>t+extra(e),0))/h:null};
+  const signed=x=>(x>0?"+ ":"- ")+F2.format(Math.abs(x)), off=is=>is.reduce((t,i)=>t+i.paid-sum(i.l,"total"),0);
+  const per=[...by(L,i=>i.client_id)].map(([id,is])=>({name:client(id).name,is,paid:is.reduce((t,i)=>t+i.paid,0),lines:is.reduce((t,i)=>t+sum(i.l,"total"),0),hours:is.reduce((t,i)=>t+sum(i.l,"hours"),0)})).sort((a,b)=>b.paid-a.paid);
+  return `<div class="head"><h1>Invoiced</h1><select class="auto" data-year aria-label="Year">${years.map(y=>`<option ${y==year?"selected":""}>${y}`).join("")}</select><h1 class="push">${eur(total)}</h1></div>
+  ${L.length?`<div class="card"><table><thead><tr><th>Client<th class="n">Hours<th class="n">Value of the lines<th class="n">Invoiced<th class="n">Difference<th class="n">Actual rate per hour</thead><tbody>${per.map(p=>
+    `<tr><td>${esc(p.name)}<td class="n">${F0.format(p.hours)}<td class="n">${F2.format(p.lines)}<td class="n">${F2.format(p.paid)}<td class="n">${Math.abs(off(p.is))>=.005?signed(off(p.is)):""}<td class="n">${p.hours?F2.format(perHour(p.is)):""}`).join("")}</table></div>
+  <p class="soft small">Excluding VAT. The actual rate is the invoiced amount, without transport and other costs, divided by the hours.</p>
+  <h2>Invoices</h2><div class="card"><table><thead><tr><th>Client<th>Work period<th>Invoice no.<th>Invoice date<th class="n">Hours<th class="n">Invoiced<th></thead><tbody>${L.map(i=>
+    `<tr><td>${esc(client(i.client_id).name)}<td>${i.ms.length>1?mname(i.ms[0]).split(" ")[0]+" to "+mname(i.ms.at(-1)):i.ms.length?mname(i.ms[0]):""}
+     <td>${esc(i.number)||(i.imported?`<span class="soft small">From Excel</span>`:"")}<td>${nice(i.date)}<td class="n">${F0.format(sum(i.l,"hours"))}<td class="n">${eur(i.paid)}${Math.abs(off([i]))>=.005?`<br><span class="soft small">Lines ${F2.format(sum(i.l,"total"))} (${signed(off([i]))})</span>`:""}
+     <td class="n"><button class="link small" data-do="inv" data-id="${i.id}">Edit</button>`).join("")}</table></div>`:`<div class="card empty">Nothing invoiced for ${year}.</div>`}`;
+},
+settings(){
+  const lk=S.km_rates[0],nk=lk?iso(new Date(+utc(lk.stop)+864e5)):S.today.slice(0,4)+"-01-01";
+  return `<div class="head"><h1>Settings</h1><a class="btn push" href="/csv">Export all to CSV</a></div>
+  <div class="f" style="max-width:640px"><label>Company name, shown on the PDFs<input data-company value="${esc(S.company)}" maxlength="80"></label>
+  <label>Default client, selected when the tool opens<select data-default><option value="">Last used client${S.clients.filter(c=>c.active).map(c=>`<option value="${c.id}" ${c.id==S.settings?.default_client?"selected":""}>${esc(c.name)}`).join("")}<option value="all" ${S.settings?.default_client=="all"?"selected":""}>All clients</select></label>
+  <label>Public holidays (default country)${countrySel("data-country")}</label>
+  <div><label for="logofile">Company logo, shown in the header</label><input type="file" id="logofile" data-logo accept="image/png,image/jpeg,image/svg+xml,image/webp">${S.logo?`<button class="link small" data-do="nologo">Remove logo</button>`:""}</div></div>
+  <p class="soft small">National holidays only. Regional ones, such as those of German states or Swiss cantons, are not included.</p>
+  <div class="head" style="margin:26px 0 10px"><h2 style="margin:0">Clients and hourly rates</h2><button class="push" data-do="addclient">Add client</button></div>
+  <div class="clients">${S.clients.map(c=>{const R=S.rates.filter(r=>r.client_id==c.id);return `<div class="card" data-client="${c.id}"><div class="row">
+    <label>Client<input name="name" value="${esc(c.name)}"></label><label>Invoiced per<select name="billing"><option value="month">Month<option value="quarter" ${c.billing=="quarter"?"selected":""}>Quarter</select></label>
+    <label style="padding-bottom:11px"><input type="checkbox" name="active" ${c.active?"checked":""}> Active</label><button data-do="client" style="min-height:40px">Save</button></div>
+    <table><thead><tr><th>Rate from<th>Until<th>EUR/h<th></thead><tbody>${R.map((r,i)=>`<tr><td>${nice(r.start)}<td>${R[i+1]?nice(iso(new Date(utc(R[i+1].start)-864e5))):`<span class="soft">no end</span>`}<td>${F2.format(r.rate)}<td class="n">${R.length>1?`<button class="link small" data-do="ratedel" data-id="${c.id}" data-start="${r.start}">Remove</button>`:""}`).join("")}
+    <tr><td colspan="2"><input type="date" name="start" aria-label="New rate from"><td><input name="rate" inputmode="decimal" placeholder="New rate" aria-label="New rate"><td class="n"><button data-do="rate" data-id="${c.id}">Add</button></table></div>`}).join("")}</div>
+  <p class="soft small">A rate runs until the next one starts. Changes also apply to lines you have not invoiced yet. Invoiced lines and lines with their own rate stay as they are. To correct a rate, add it again with the same From date.</p>
+  <h2>Kilometervergoeding</h2><div class="card"><table><thead><tr><th>From<th>To<th>EUR/km<th></thead><tbody>
+  <tr data-km><td><input type="date" name="start" value="${nk}" aria-label="From"><td><input type="date" name="stop" value="${nk&&lastDay(shift(nk.slice(0,7),2))}" aria-label="To"><td><input name="rate" inputmode="decimal" aria-label="EUR per km"><td class="n"><button data-do="km">Add</button>
+  ${S.km_rates.map(k=>`<tr><td>${nice(k.start)}<td>${nice(k.stop)}<td>${F4.format(k.rate)}<td class="n"><button class="link small" data-do="kmdel" data-start="${k.start}">Remove</button>`).join("")}</table></div>
+  <p class="soft small">To correct a rate, add it again with the same From date. Lines not invoiced yet are updated.</p>`;
+}};
+function render(){
+  const L=$("#logo"),src=S.logo?"/logo?v="+S.logo:"";L.hidden=!src;if(L.getAttribute("src")!=src)src?L.src=src:L.removeAttribute("src");
+  $("#company").textContent=S.company||"";document.title="Timesheet Clarity"+(S.company?" · "+S.company:"");
+  $("#nav").innerHTML=[["hours","Hours"],["invoice","To invoice"],["invoiced","Invoiced"],["settings","Settings"]].map(([k,t])=>`<button data-do="tab" data-tab="${k}" ${k==tab?'aria-current="page"':""}>${t}</button>`).join("");
+  main.innerHTML=V[tab]();
+}
+
+function calRow(d,e,k=0){
+  const w=wd(d),off=e?.invoice_id?"disabled":"",f=(n,v,l,x="")=>`<input name="${n}" value="${v}" aria-label="${l} ${nice(d)}" autocomplete="off" ${x} ${off}>`;
+  return `<tr class="${isOff(d)?"off":""} ${d==S.today?"today":""} ${e?"":"blank"}" data-date="${d}" data-id="${e?.id??""}">
+    <td>${k?"":w+" "+ +d.slice(8)+(hol(d)?` <span class="small hol" title="${esc(hol(d))}">${esc(hol(d))}</span>`:"")}<td class="num">${f("hours",e?String(e.hours).replace(".",","):"","Hours",'inputmode="decimal"')}
+    <td class="loc"><select name="location" aria-label="Location ${nice(d)}" ${off}>${S.locations.map(l=>`<option value="${l.code}" ${l.code==(e?.location??10)?"selected":""}>${esc(l.meaning)}`).join("")}</select>
+    <td class="num">${f("km",inp(e?.km),"Km",'inputmode="decimal"')}<td class="n soft kmeur">${e?.km?F2.format(e.km_eur):""}<td class="num">${f("expense",inp(e?.expense&&+e.expense.toFixed(2)),"Other cost",'inputmode="decimal"')}
+    <td class="com">${f("note",esc(e?.note),"Comment",'maxlength="500"')}<td class="n amt">${e?F2.format(e.total):""}
+    <td class="more">${more(e)}`;
+}
+const hol=d=>S.holidays?.[d], isOff=d=>wd(d)[0]=="S"||!!hol(d);
+const countrySel=a=>`<select ${a}><option value="">No public holidays${(S.countries||[]).map(([k,n])=>`<option value="${k}" ${k==S.country?"selected":""}>${esc(n)}`).join("")}</select>`;
+const more=e=>e?`<button class="link small" data-do="edit" data-id="${e.id}">${e.invoice_id?"Invoiced":e.custom_rate?"Own rate":"Details"}</button>`:"";
+function calFoot(){const es=S.entries.filter(e=>e.date.startsWith(month)&&e.client_id==calClient);
+  return `<tr><td>Total<td class="n">${F0.format(sum(es,"hours"))}<td><td class="n">${F0.format(sum(es,"km"))}<td class="n">${F2.format(sum(es,"km_eur"))}<td class="n">${F2.format(sum(es,"expense"))}<td><td class="n">${F2.format(sum(es,"total"))}<td>`}
+// Saves run one after another, so quick typing on a new line can never create it twice.
+function saveRow(tr){
+  const cid=+calClient,g=n=>tr.querySelector(`[name=${n}]`);
+  queue=queue.then(async()=>{
+    const id=+tr.dataset.id||null,old=S.entries.find(e=>e.id==id),b={id,date:tr.dataset.date,client_id:cid,location:+g("location").value,rate:old?.custom_rate?old.rate:""};
+    for(const n of["hours","km","expense","note"])b[n]=g(n).value.trim();
+    // The field shows cents; keep the exact stored cost when it was not changed.
+    if(old&&b.expense==inp(old.expense&&+old.expense.toFixed(2)))b.expense=old.expense;
+    const blank=!b.hours&&!b.km&&!b.expense&&!b.note;
+    if(blank&&!id)return tr.classList.remove("wrong");
+    try{const s=await call(blank?"entry/delete":"entry",b);tr.dataset.id=blank?"":s;tr.classList.remove("wrong")}
+    catch(e){tr.classList.add("wrong");return toast("Not saved: "+e.message)}
+    if(!tr.isConnected)return render();
+    const e=S.entries.find(e=>e.id==tr.dataset.id);
+    tr.classList.toggle("blank",!e);tr.querySelector(".amt").textContent=e?F2.format(e.total):"";tr.querySelector(".more").innerHTML=more(e);tr.querySelector(".kmeur").textContent=e?.km?F2.format(e.km_eur):"";
+    if(e&&!g("hours").value)g("hours").value="0";
+    $("#calfoot").innerHTML=calFoot();$("#sum").innerHTML=V.summary();
+  });
+}
+
+// Any image becomes a small PNG here, so the database stays small and only plain pixels are stored.
+async function toLogo(file){
+  const url=URL.createObjectURL(file),im=new Image();
+  try{
+    im.src=url;await im.decode().catch(()=>{throw Error("This file is not an image the browser can read.")});
+    const w=im.naturalWidth||300,h=im.naturalHeight||150,k=Math.min(450/w,108/h,file.type=="image/svg+xml"?99:1);
+    const c=document.createElement("canvas");c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));
+    const x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(im,0,0,c.width,c.height);
+    return c.toDataURL("image/png").split(",")[1];
+  }finally{URL.revokeObjectURL(url)}
+}
+
+/* ---------- dialogs ---------- */
+function ask(title,fields,ok,submit,more=""){
+  dlg.innerHTML=`<form><h2>${title}</h2><div class="f">${fields}</div><p class="err" hidden></p>
+    <div class="acts">${more}<button type="button" class="push" data-do="close">Cancel</button>${ok?`<button class="main">${ok}</button>`:""}</div></form>`;
+  const f=dlg.firstChild;
+  f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector(".main");if(!b||b.disabled)return;b.disabled=true;
+    try{await submit(Object.fromEntries(new FormData(f)));dlg.close()}
+    catch(e){const p=f.querySelector(".err");p.textContent=e.message;p.hidden=false}
+    b.disabled=false};
+  dlg.showModal();return f;
+}
+const clientSel=(v,all)=>`<select name="client_id">${S.clients.filter(c=>c.active||c.id==v).map(c=>`<option value="${c.id}" ${c.id==v?"selected":""}>${esc(c.name)}`).join("")}</select>`;
+const locSel=v=>`<select name="location">${S.locations.map(l=>`<option value="${l.code}" ${l.code==v?"selected":""}>${esc(l.meaning)}`).join("")}</select>`;
+const nums=d=>({...d,client_id:+d.client_id,location:+d.location});
+const startClient=()=>{const v=S.settings?.default_client;return v=="all"?v:client(v)?.active?+v:topClient()??"all"};
+const topClient=()=>(+calClient||null)??lastClient??S.entries.filter(e=>e.date<=S.today).at(-1)?.client_id;
+function entryForm(e,date){
+  const v=e||{date:date||S.today,client_id:topClient(),location:10};
+  const locked=e?.invoice_id;
+  const f=ask(locked?"Invoiced line":e?"Edit hours":"Log hours",`
+    <label>Date<input type="date" name="date" value="${v.date}" required></label>
+    <label>Hours<input name="hours" inputmode="decimal" value="${e?String(e.hours).replace(".",","):""}" required autofocus autocomplete="off"></label>
+    <label class="w">Client${clientSel(v.client_id)}</label><label class="w">Location${locSel(v.location)}</label>
+    <label>Own rate for this line (EUR/h)<input name="rate" inputmode="decimal" value="${e?.custom_rate||locked?inp(e.rate):""}"></label>
+    <label>Transport (km, both ways)<input name="km" inputmode="decimal" value="${inp(v.km)}"></label>
+    <label>Other cost (EUR)<input name="expense" inputmode="decimal" value="${inp(v.expense)}"></label>
+    <label class="w">Comment<input name="note" value="${esc(v.note)}" maxlength="500"></label>
+    ${locked?`<p class="w soft small" style="margin:0">Already invoiced, so locked. To change it, undo the invoice under Invoiced.</p>`:""}`,
+    locked?"":"Save",async d=>{await api("entry",{...nums(d),id:e?.id});lastClient=+d.client_id;toast("Saved")},
+    e&&!locked?`<button type="button" class="bad" data-do="del" data-id="${e.id}">Delete</button>`:"");
+  if(locked)f.querySelectorAll("input,select").forEach(x=>x.disabled=true);
+  const hint=()=>f.rate.placeholder="Client rate: "+(inp(rateOn(f.client_id.value,f.date.value))||"none yet");
+  hint();f.client_id.onchange=f.date.onchange=hint;
+}
+const D={
+  tab(b){tab=b.dataset.tab;render();scrollTo(0,0)},
+  month(b){month=+b.dataset.n?shift(month,+b.dataset.n):S.today.slice(0,7);render()},
+  new(b){if(!S.clients.some(c=>c.active)){tab="settings";render();return toast("Add a client first")}entryForm(null,b.dataset.date)},
+  edit(b){entryForm(S.entries.find(e=>e.id==b.dataset.id))},
+  close(){dlg.close()},
+  stop(){ask("Stop Timesheet Clarity?",`<p class="w" style="margin:0">Everything you entered is saved. To use the tool again, start it with start.command (macOS) or start.bat (Windows).</p>`,"Stop",async()=>{
+    await queue;
+    const r=await fetch("/api/stop",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).catch(()=>null);
+    if(r&&!r.ok)throw Error("Could not stop the tool. Restart it once in Terminal, then try again.");
+    $("#nav").innerHTML="";document.querySelectorAll("header button").forEach(b=>b.remove());
+    main.innerHTML=`<div class="card empty"><h1>Timesheet Clarity has stopped</h1><p>You can close this tab.</p></div>`})},
+  async del(b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Click again to delete";return}
+    await api("entry/delete",{id:+b.dataset.id});dlg.close();toast("Deleted")},
+  fill(){ask("Fill workdays",`<label>From<input type="date" name="start" value="${month}-01" required></label><label>To<input type="date" name="stop" value="${lastDay(month)}" required></label>
+    <label class="w">Client${clientSel(topClient())}</label><label>Hours per day<input name="hours" inputmode="decimal" value="8" required></label><label>Location${locSel(10)}</label>
+    <label class="w">Skip public holidays of${countrySel('name="country"')}</label>
+    <p class="w soft small" style="margin:0">Adds a line for Monday to Friday. Public holidays and days that already have a line for this client are skipped.</p>`,"Fill",
+    async d=>{const n=S.entries.length;await api("fill",nums(d));toast(`${S.entries.length-n} days added`)})},
+  toggle(b){const k=b.dataset.key;openGroups.has(k)?openGroups.delete(k):openGroups.add(k);render()},
+  mark(b){const g=groups().find(x=>x.key==b.dataset.key),sel=g.lines.filter(e=>!unticked.has(e.id)),fut=sel.filter(e=>e.date>S.today&&e.hours);
+    ask(`${esc(g.name)}, ${g.period}`,`<p class="w" style="margin:0;font-size:20px;font-weight:650">${eur(sum(sel,"total"))} <span class="soft small">${hrs(sum(sel,"hours"))}, ${sel.length} lines</span></p>
+      ${fut.length?`<p class="w warn small" style="margin:0">This includes ${hrs(sum(fut,"hours"))} dated after today. Check that they are final: invoiced lines are locked.</p>`:""}
+      <label>Invoice number (optional)<input name="number" autocomplete="off" maxlength="60"></label><label>Invoice date<input type="date" name="date" value="${S.today}" required></label>
+      <label class="w">Invoiced amount excl. VAT (EUR), only if it differs from the lines<input name="amount" inputmode="decimal" autocomplete="off" value="" placeholder="Lines: ${F2.format(sum(sel,"total"))}"></label>`,
+      "Mark as invoiced",async d=>{await api("invoice",{...d,entry_ids:sel.map(e=>e.id)});toast("Marked as invoiced")})},
+  inv(b){const i=S.invoices.find(x=>x.id==b.dataset.id);
+    ask(esc(client(i.client_id).name),`<label>Invoice number<input name="number" value="${esc(i.number)}" maxlength="60"></label><label>Invoice date<input type="date" name="date" value="${i.date||""}"></label>
+      <label class="w">Invoiced amount excl. VAT (EUR), only if it differs from the lines<input name="amount" inputmode="decimal" autocomplete="off" value="${i.amount==null?"":String(i.amount).replace(".",",")}" placeholder="Lines: ${F2.format(sum(S.entries.filter(e=>e.invoice_id==i.id),"total"))}"></label>`,
+      "Save",async d=>{await api("invoice/update",{...d,id:i.id});toast("Saved")},`<button type="button" class="bad" data-do="undo" data-id="${i.id}">Undo invoice</button>`)},
+  async undo(b){await api("invoice/undo",{id:+b.dataset.id});dlg.close();toast("Lines are back under To invoice")},
+  async client(b){const r=b.closest("[data-client]"),g=n=>r.querySelector(`[name=${n}]`);
+    await api("client",{id:+r.dataset.client||null,name:g("name").value,billing:g("billing").value,active:g("active").checked});toast("Saved")},
+  async nologo(){await api("logo",{png:""});toast("Logo removed")},
+  addclient(){ask("New client",`<label class="w">Name<input name="name" required autofocus></label><label>Rate (EUR/h)<input name="rate" inputmode="decimal" required></label><label>Rate valid from<input type="date" name="start" value="${S.today.slice(0,4)}-01-01" required></label>
+    <label class="w">Invoiced per<select name="billing"><option value="month">Month<option value="quarter">Quarter</select></label>`,"Add",async d=>{await api("client",{...d,active:true});toast("Added")})},
+  async rate(b){const r=b.closest("tr"),g=n=>r.querySelector(`[name=${n}]`).value;await api("rate",{client_id:+b.dataset.id,start:g("start"),rate:g("rate")});toast("Rate saved, open lines updated")},
+  async kmdel(b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Sure?";return}await api("km/delete",{start:b.dataset.start});toast("Km rate removed")},
+  async ratedel(b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Sure?";return}await api("rate/delete",{client_id:+b.dataset.id,start:b.dataset.start});toast("Rate period removed")},
+  async km(b){const r=b.closest("tr"),g=n=>r.querySelector(`[name=${n}]`).value;await api("km",{start:g("start"),stop:g("stop"),rate:g("rate")});toast("Saved")}
+};
+document.onclick=async ev=>{const b=ev.target.closest("[data-do]");if(!b)return;try{await D[b.dataset.do](b)}catch(e){toast(e.message)}};
+document.onkeydown=ev=>{const t=ev.target,tr=t.closest?.(".cal tbody tr");if(ev.key!="Enter"||!tr||t.tagName!="INPUT")return;
+  ev.preventDefault();let n=tr;do n=ev.shiftKey?n.previousElementSibling:n.nextElementSibling;while(n&&n.querySelector(`[name=${t.name}]`).disabled);
+  n?n.querySelector(`[name=${t.name}]`).select():t.blur()};
+document.onfocusin=ev=>{if(ev.target.matches(".cal input"))ev.target.select()};
+document.onchange=ev=>{const t=ev.target,tr=t.closest(".cal tbody tr");
+  if(tr)return saveRow(tr);
+  if(t.dataset.tick){const i=+t.dataset.tick;t.checked?unticked.delete(i):unticked.add(i);render()}
+  if("company" in t.dataset)return api("company",{value:t.value}).then(()=>toast("Saved")).catch(e=>{render();toast(e.message)});
+  if("logo" in t.dataset){if(t.files[0])toLogo(t.files[0]).then(png=>api("logo",{png})).then(()=>toast("Saved")).catch(e=>{t.value="";toast(e.message)});return}
+  if("country" in t.dataset)return api("country",{value:t.value}).then(()=>toast("Saved")).catch(e=>{render();toast(e.message)});
+  if("default" in t.dataset)return api("default_client",{value:t.value}).then(()=>toast("Saved")).catch(e=>{render();toast(e.message)});
+  if("cal" in t.dataset){calClient=t.value=="all"?"all":+t.value;render();$("[data-cal]").focus();return}
+  if("year" in t.dataset){year=t.value;render()}};
+call("state").then(render).catch(e=>main.innerHTML=`<div class="card empty">${esc(e.message)}</div>`);
+</script>
+</body>
+</html>

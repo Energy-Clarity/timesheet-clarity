@@ -1,0 +1,7 @@
+# Your own data: never commit this
+*.db
+*.db-journal
+backups/
+
+__pycache__/
+.DS_Store
