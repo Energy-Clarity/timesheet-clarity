@@ -2,12 +2,29 @@
 
 A small timesheet and invoicing overview for freelancers and consultants. It runs on your own computer, in your browser, or on a NAS or home server for all your devices.
 
+![The month calendar on a computer and on a phone](docs/overview.png)
+
 - Month calendar per client: hours, location, kilometres, other costs and a comment per day. Weekends and public holidays are greyed out, with national holiday calendars for 32 European countries.
 - Hourly rates per client and a km rate, each valid for a period.
 - Overview of what is still to be invoiced, per client and per month or quarter. Mark it as invoiced in one step, or undo it.
 - Fixed fees: enter the amount you really invoiced and compare it with your logged hours, including the actual rate per hour.
 - A separate layout on phones, made for logging hours: choose a client, tap a day, fill in hours, location and comment.
 - Monthly timesheet per client as PDF, and an export of everything to CSV.
+
+<details>
+<summary>More screenshots</summary>
+
+**Invoiced:** totals per client, with the actual rate per hour, and every invoice.
+
+![Overview of invoiced amounts per client and per invoice](docs/invoiced.png)
+
+**On a phone:** tap a day and fill in the hours below it.
+
+![Logging hours on a phone](docs/phone.png)
+
+All names and amounts in the pictures are made up.
+
+</details>
 
 ## Start
 
