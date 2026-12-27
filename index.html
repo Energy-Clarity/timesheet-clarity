@@ -437,7 +437,10 @@ document.onchange=ev=>{const t=ev.target,tr=t.closest(".cal tbody tr");
   if("logo" in t.dataset){if(t.files[0])toLogo(t.files[0]).then(png=>api("logo",{png})).then(()=>toast("Saved")).catch(e=>{t.value="";toast(e.message)});return}
   if("country" in t.dataset)return api("country",{value:t.value}).then(()=>toast("Saved")).catch(e=>{render();toast(e.message)});
   if("default" in t.dataset)return api("default_client",{value:t.value}).then(()=>toast("Saved")).catch(e=>{render();toast(e.message)});
-  if("cal" in t.dataset){if(dirty&&!leave()){t.value=calClient;return}mLine=0;calClient=t.value=="all"?"all":+t.value;render();$("[data-cal]").focus();return}
+  if("cal" in t.dataset){if(dirty&&!leave()){t.value=calClient;return}mLine=0;calClient=t.value=="all"?"all":+t.value;
+    // On a phone, focusing a list opens it again. Let the list close first, then redraw.
+    if(phone.matches){t.blur();setTimeout(render)}else{render();$("[data-cal]").focus()}
+    return}
   if("year" in t.dataset){year=t.value;render()}};
 call("state").then(render).catch(e=>main.innerHTML=`<div class="card empty">${esc(e.message)}</div>`);
 </script>
