@@ -53,7 +53,7 @@ With Docker, the app runs on a server and you open it from any device in your ne
    cp .env.example .env
    sed -i "s/^PUID=.*/PUID=$(id -u)/; s/^PGID=.*/PGID=$(id -g)/" .env
    ```
-2. To open the app by name instead of by IP address, add the names to `NAMES` in `.env`.
+2. Optional: to open the app by name instead of by IP address, see [Open it by name](#open-it-by-name-for-example-with-tailscale).
 3. To bring existing data, stop the app on your computer and copy `timesheet.db` to the `data` folder, before the first start.
 4. Start it and choose a password:
    ```
@@ -62,9 +62,47 @@ With Docker, the app runs on a server and you open it from any device in your ne
    ```
 5. Open `http://<IP address of the server>:8765`.
 
+### Example
+
+From a Mac, for a NAS at `192.168.1.50` with user `alex`, bringing along an existing database. Replace both with your own.
+
+On the Mac, in the folder of the app, after clicking **Stop**:
+```
+ssh alex@192.168.1.50 "mkdir -p /volume1/docker/timesheet-clarity-main/data"
+ssh alex@192.168.1.50 "cat > /volume1/docker/timesheet-clarity-main/data/timesheet.db" < timesheet.db
+```
+On the NAS, after `ssh alex@192.168.1.50`:
+```
+cd /volume1/docker
+curl -L https://github.com/energy-clarity/timesheet-clarity/archive/refs/heads/main.tar.gz | tar xz
+cd timesheet-clarity-main
+cp .env.example .env
+sed -i "s/^PUID=.*/PUID=$(id -u)/; s/^PGID=.*/PGID=$(id -g)/" .env
+sudo docker compose up -d --build
+sudo docker compose exec timesheet python app.py --set-password
+```
+Then open `http://192.168.1.50:8765`.
+
+### Open it by name, for example with Tailscale
+
+With [Tailscale](https://tailscale.com) on the server and on your own devices, you can also open the app away from home. The Tailscale IP address of the server works straight away: `http://100.x.y.z:8765`. A name has to be allowed first. For a server that Tailscale shows as `nas.tail1234.ts.net`, run this in the app folder:
+```
+sed -i "s/^NAMES=.*/NAMES=nas,nas.tail1234.ts.net/" .env
+sudo docker compose up -d
+```
+Check it on the server. `200` is good, `403` means that the name is not allowed yet:
+```
+curl -s -o /dev/null -w "%{http_code}\n" -H "Host: nas:8765" http://127.0.0.1:8765/
+```
+Then open `http://nas:8765` on a device with Tailscale switched on. Names need MagicDNS, which you can switch on in the Tailscale admin page under DNS. The browser may say "Not secure": it only sees `http`, but Tailscale encrypts the connection.
+
+### Good to know
+
 **Update:** repeat the `curl` line in `/volume1/docker`, then run `sudo docker compose up -d --build` in the app folder. Your `data` folder and `.env` stay.
 
 **Forgot the password:** run the `--set-password` line again.
+
+**It does not start:** `sudo docker compose ps` should show "Up". If it shows "Restarting", `sudo docker compose logs --tail 15` tells you why.
 
 **Backups:** `data/backups` gets a weekly copy on the same disk. Include the `data` folder in the backup of the server itself.
 
