@@ -1,7 +1,10 @@
-# Your own data: never commit this
+# Your own data and settings: never commit this
 *.db
 *.db-journal
 backups/
+data/
+password.txt
+.env
 
 __pycache__/
 .DS_Store

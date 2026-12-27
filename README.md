@@ -1,6 +1,6 @@
 # Timesheet Clarity
 
-A small timesheet and invoicing overview for freelancers and consultants. It runs on your own computer, in your browser.
+A small timesheet and invoicing overview for freelancers and consultants. It runs on your own computer, in your browser, or on a NAS or home server for all your devices.
 
 - Month calendar per client: hours, location, kilometres, other costs and a comment per day. Weekends and public holidays are greyed out, with national holiday calendars for 32 European countries.
 - Hourly rates per client and a km rate, each valid for a period.
@@ -34,11 +34,43 @@ On first use, open **Settings** to enter your company name, logo, clients and ra
 ## Your data
 
 - Everything is stored in `timesheet.db`, next to the app. To move the app, move the whole folder.
-- `backups/` gets a copy on each day the app is started. The last 60 are kept. To restore one, stop the app and copy it over `timesheet.db`.
-- The page only answers on your own computer, not on the network. There is no login, so do not put it on a public server as it is.
+- `backups/` gets a copy every week, while the app runs or when you start it. The last 60 are kept. To restore one, stop the app and copy it over `timesheet.db`. For daily copies, set `TIMESHEET_BACKUP_DAYS=1`.
+- The page only answers on your own computer, not on the network. To use it from other devices, see below.
 - `.gitignore` keeps the database and backups out of Git.
 
 To use another port, set `TIMESHEET_PORT`, for example `TIMESHEET_PORT=9000 python3 app.py`.
+
+## On a NAS or home server
+
+With Docker, the app runs on a server and you open it from any device in your network or VPN. It then asks for a password. Tested with Docker Compose; the paths below are for a Synology NAS with Container Manager.
+
+1. Log in to the server with SSH and get the app:
+   ```
+   cd /volume1/docker
+   curl -L https://github.com/energy-clarity/timesheet-clarity/archive/refs/heads/main.tar.gz | tar xz
+   cd timesheet-clarity-main
+   mkdir -p data
+   cp .env.example .env
+   sed -i "s/^PUID=.*/PUID=$(id -u)/; s/^PGID=.*/PGID=$(id -g)/" .env
+   ```
+2. To open the app by name instead of by IP address, add the names to `NAMES` in `.env`.
+3. To bring existing data, stop the app on your computer and copy `timesheet.db` to the `data` folder, before the first start.
+4. Start it and choose a password:
+   ```
+   sudo docker compose up -d --build
+   sudo docker compose exec timesheet python app.py --set-password
+   ```
+5. Open `http://<IP address of the server>:8765`.
+
+**Update:** repeat the `curl` line in `/volume1/docker`, then run `sudo docker compose up -d --build` in the app folder. Your `data` folder and `.env` stay.
+
+**Forgot the password:** run the `--set-password` line again.
+
+**Backups:** `data/backups` gets a weekly copy on the same disk. Include the `data` folder in the backup of the server itself.
+
+**Outside your home:** use a VPN such as Tailscale. Do not forward the port on your router: the app has one shared password, no two-step verification and no HTTPS of its own.
+
+The database on the server and the one on your computer are separate and are not synchronised.
 
 ## Licence
 

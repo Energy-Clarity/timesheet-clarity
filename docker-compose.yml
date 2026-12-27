@@ -1,0 +1,17 @@
+services:
+  timesheet:
+    build: .
+    container_name: timesheet-clarity
+    restart: unless-stopped
+    user: "${PUID:?Copy .env.example to .env first}:${PGID:?Copy .env.example to .env first}"
+    ports:
+      - "${PORT:-8765}:8765"
+    environment:
+      TZ: ${TZ:-Europe/Brussels}
+      TIMESHEET_NAMES: ${NAMES:-}
+      TIMESHEET_BACKUP_DAYS: ${BACKUP_DAYS:-7}
+    volumes:
+      - ./data:/data      # database, password hash and backups
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

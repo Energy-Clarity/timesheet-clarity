@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timesheet Clarity</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f6,#14191c);--card:light-dark(#fff,#1c2327);--ink:light-dark(#182126,#e6ebed);
+  --soft:light-dark(#5a6870,#9aa8af);--line:light-dark(#dbe1e4,#303a40);--accent:light-dark(#0b6469,#62c3c6);--on:light-dark(#fff,#0d2324);--bad:light-dark(#a8291f,#f0897f)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:22px;padding:20px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:min(360px,calc(100vw - 40px));background:var(--card);border:1px solid var(--line);border-radius:12px;padding:26px}
+h1{margin:0 0 18px;font-size:21px;color:var(--accent)}
+label{font-size:14px;color:var(--soft)}
+input,button{font:inherit;width:100%;border-radius:7px;padding:9px 12px;min-height:44px}
+input{margin:4px 0 14px;color:var(--ink);background:var(--bg);border:1px solid var(--line)}
+button{border:0;background:var(--accent);color:var(--on);font-weight:600;cursor:pointer}
+button:disabled{opacity:.6}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+p{margin:14px 0 0}#err{color:var(--bad)}code{overflow-wrap:anywhere}
+footer{font-size:13px;color:var(--soft)}
+</style>
+</head>
+<body data-ready="{{READY}}">
+<main>
+  <h1>Timesheet Clarity</h1>
+  <form id="f"><label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required autofocus>
+    <button>Log in</button><p id="err" role="alert" hidden></p></form>
+  <div id="none" hidden>No password has been set yet. On the server, in the folder of the tool, run:<p><code>sudo docker compose exec timesheet python app.py --set-password</code></p><p>Then reload this page.</p></div>
+</main>
+<footer>© 2026 Energy Clarity BV</footer>
+<script>
+const f=document.getElementById("f"),err=document.getElementById("err");
+if(document.body.dataset.ready!=="yes"){f.hidden=true;document.getElementById("none").hidden=false}
+f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector("button"),p=document.getElementById("p");b.disabled=true;err.hidden=true;
+  try{const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:p.value})});
+    if(r.ok)return location.reload();throw Error((await r.json()).error)}
+  catch(e){err.textContent=e instanceof TypeError?"The server cannot be reached.":e.message;err.hidden=false;p.select()}
+  b.disabled=false};
+</script>
+</body>
+</html>

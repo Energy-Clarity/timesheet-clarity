@@ -114,7 +114,7 @@ let S, tab="hours", month, year, lastClient, calClient, queue=Promise.resolve(),
 async function call(path,body){
   let r,j;
   try{r=await fetch("/api/"+path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});j=await r.json()}
-  catch{throw Error("The app is not running. Start it again with start.command (macOS) or start.bat (Windows).")}
+  catch{throw Error(!["localhost","127.0.0.1"].includes(location.hostname)?"The server cannot be reached. Check your network or VPN connection and try again.":"The app is not running. Start it again with start.command (macOS) or start.bat (Windows).")}
   if(!r.ok)throw Error(j.error);
   S=j;month??=S.today.slice(0,7);year??=S.today.slice(0,4);calClient??=startClient();return j.saved;
 }
@@ -229,6 +229,7 @@ settings(){
 }};
 function render(){
   const L=$("#logo"),src=S.logo?"/logo?v="+S.logo:"";L.hidden=!src;if(L.getAttribute("src")!=src)src?L.src=src:L.removeAttribute("src");
+  const sb=$("header [data-do=stop],header [data-do=logout]");if(sb&&S.server){sb.dataset.do="logout";sb.textContent="Log out"}
   $("#company").textContent=S.company||"";document.title="Timesheet Clarity"+(S.company?" · "+S.company:"");
   $("#nav").innerHTML=[["hours","Hours"],["invoice","To invoice"],["invoiced","Invoiced"],["settings","Settings"]].map(([k,t])=>`<button data-do="tab" data-tab="${k}" ${k==tab?'aria-current="page"':""}>${t}</button>`).join("");
   main.innerHTML=V[tab]();
@@ -320,6 +321,7 @@ const D={
   new(b){if(!S.clients.some(c=>c.active)){tab="settings";render();return toast("Add a client first")}entryForm(null,b.dataset.date)},
   edit(b){entryForm(S.entries.find(e=>e.id==b.dataset.id))},
   close(){dlg.close()},
+  async logout(){await queue;await fetch("/api/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});location.reload()},
   stop(){ask("Stop Timesheet Clarity?",`<p class="w" style="margin:0">Everything you entered is saved. To use the tool again, start it with start.command (macOS) or start.bat (Windows).</p>`,"Stop",async()=>{
     await queue;
     const r=await fetch("/api/stop",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).catch(()=>null);

@@ -4,10 +4,10 @@
     python3 app.py            then open http://localhost:8765
 Data lives in timesheet.db next to this file; a daily copy goes to backups/.
 """
-import base64, csv, hashlib, io, json, os, re, sqlite3, sys, threading, webbrowser
+import base64, csv, getpass, hashlib, hmac, io, ipaddress, json, os, re, secrets, signal, sqlite3, sys, threading, time, webbrowser
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, quote, urlparse, urlsplit
 
 from calendars import CALENDARS, holidays
 from pdf import timesheet_pdf
@@ -16,6 +16,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.environ.get("TIMESHEET_DB", os.path.join(HERE, "timesheet.db"))
 PORT = int(os.environ.get("TIMESHEET_PORT", "8765"))
 HOSTS = {"localhost:%d" % PORT, "127.0.0.1:%d" % PORT}
+
+# Server mode, for a NAS or home server (see README): other devices can connect, so a password is required.
+LISTEN = os.environ.get("TIMESHEET_LISTEN", "127.0.0.1")
+SERVER = LISTEN not in ("127.0.0.1", "localhost")
+NAMES = {n.strip().lower() for n in os.environ.get("TIMESHEET_NAMES", "").split(",") if n.strip()}
+BACKUP_DAYS = max(1, int(os.environ.get("TIMESHEET_BACKUP_DAYS", "7")))
+PASSWORD_FILE = os.path.join(os.path.dirname(os.path.abspath(DB)), "password.txt")
+SESSION_DAYS = 30
+MAX_BODY = 2000000
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS clients(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
@@ -34,6 +43,62 @@ CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY, date TEXT NOT NULL,
   expense REAL NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', invoice_id INTEGER REFERENCES invoices(id));
 CREATE INDEX IF NOT EXISTS entries_date ON entries(date);
 """
+
+
+class Login:
+    """One password for the whole tool. Only a salted hash is stored, next to the database."""
+    sessions = {}      # token -> (end time, password hash it was made with)
+    failures = []      # times of recent wrong passwords
+    lock = threading.Lock()
+
+    @staticmethod
+    def stored():
+        try:
+            with open(PASSWORD_FILE) as f:
+                return f.read().strip()
+        except FileNotFoundError:
+            return ""
+
+    @staticmethod
+    def make(password, salt=None, rounds=600000):
+        salt = salt or secrets.token_hex(16)
+        key = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), rounds)
+        return "%d$%s$%s" % (rounds, salt, key.hex())
+
+    @classmethod
+    def enter(cls, password):
+        """A session token for the right password. Five wrong ones block everyone for a minute."""
+        with cls.lock:   # one at a time, so guessing in parallel does not help
+            now = time.time()
+            cls.failures[:] = [t for t in cls.failures if t > now - 60]
+            if len(cls.failures) >= 5:
+                raise Bad("Too many wrong passwords. Wait a minute and try again.")
+            stored = cls.stored()
+            rounds, salt, _ = stored.split("$") if stored else (1, "00", "")
+            if not stored or not hmac.compare_digest(cls.make(str(password)[:1000], salt, int(rounds)), stored):
+                cls.failures.append(now)
+                raise Bad("Wrong password.")
+            cls.sessions = {t: v for t, v in cls.sessions.items() if v[0] > now}
+            token = secrets.token_urlsafe(32)
+            cls.sessions[token] = (now + SESSION_DAYS * 86400, stored)
+            return token
+
+    @classmethod
+    def valid(cls, token):
+        end, stored = cls.sessions.get(token, (0, ""))
+        return end > time.time() and stored == cls.stored()   # a new password ends all sessions
+
+
+def set_password():
+    first = getpass.getpass("New password (at least 12 characters): ")
+    if len(first) < 12:
+        sys.exit("Too short. Nothing was changed.")
+    if getpass.getpass("Repeat it: ") != first:
+        sys.exit("The two are not the same. Nothing was changed.")
+    with open(os.open(PASSWORD_FILE + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        f.write(Login.make(first))
+    os.replace(PASSWORD_FILE + ".new", PASSWORD_FILE)
+    print("Password saved. Everyone has to log in again.")
 
 
 class Bad(Exception):
@@ -148,6 +213,7 @@ def state(c):
             "invoices": rows(c, "SELECT * FROM invoices"),
             "company": company(c), "logo": hashlib.sha256(img).hexdigest()[:12] if img else "",
             "country": country(c),
+            "server": SERVER,
             "countries": [[k, v[0]] for k, v in CALENDARS.items()], "settings": {r["key"]: r["value"] for r in c.execute("SELECT * FROM settings WHERE key<>'logo'")}}
 
 
@@ -361,23 +427,68 @@ def all_csv(c):
 
 class Handler(BaseHTTPRequestHandler):
     stop = False
+    timeout = 60   # seconds a connection may stay silent
 
-    def reply(self, code, body, kind="application/json", name=None):
+    def reply(self, code, body, kind="application/json", name=None, cookie=None):
         if not isinstance(body, bytes):
             body = json.dumps(body).encode()
         self.send_response(code)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        if cookie:
+            https = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+            self.send_header("Set-Cookie", cookie + "; Path=/; HttpOnly; SameSite=Strict" + https)
         if name:
             self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(name))
         self.end_headers()
         self.wfile.write(body)
 
+    def known_address(self):
+        """Only answer to our own address, so other websites cannot reach the data through the browser."""
+        host = self.headers.get("Host", "").lower()
+        if host in HOSTS:
+            return True
+        if not SERVER:
+            return False
+        try:
+            name = urlsplit("//" + host).hostname or ""
+            if name in NAMES:
+                return True
+            ipaddress.ip_address(name)   # a plain IP address cannot be faked by another website
+            return True
+        except ValueError:
+            return False
+
+    def token(self):
+        m = re.search(r"(?:^|;\s*)timesheet=([\w-]+)", self.headers.get("Cookie", ""))
+        return m.group(1) if m else ""
+
+    def body(self):
+        size = int(self.headers.get("Content-Length") or 0)
+        if not 0 <= size <= MAX_BODY:
+            raise Bad("This is too large.")
+        data = json.loads(self.rfile.read(size))
+        if not isinstance(data, dict):
+            raise Bad("Unexpected data.")
+        return data
+
+    def login_page(self):
+        with open(os.path.join(HERE, "login.html"), "rb") as f:
+            page = f.read()
+        self.reply(200, page.replace(b"{{READY}}", b"yes" if Login.stored() else b"no"), "text/html; charset=utf-8")
+
     def handle_request(self, work):
-        # Only answer to our own address, so other websites cannot reach the data through the browser.
-        if self.headers.get("Host") not in HOSTS:
-            return self.reply(403, {"error": "Open the app at http://localhost:%d" % PORT})
+        if not self.known_address():
+            hint = "Open the app by its IP address, or add this name to TIMESHEET_NAMES." if SERVER else \
+                "Open the app at http://localhost:%d" % PORT
+            return self.reply(403, {"error": hint})
+        if SERVER and not Login.valid(self.token()):
+            if self.command == "GET" and urlparse(self.path).path == "/":
+                return self.login_page()
+            return self.reply(401, {"error": "You are logged out. Reload the page and log in again."})
         c = connect()
         try:
             with c:
@@ -413,18 +524,36 @@ class Handler(BaseHTTPRequestHandler):
             return 404, {"error": "Not found"}
         self.handle_request(work)
 
+    def log_in_or_out(self, name):
+        if not self.known_address() or self.headers.get("Content-Type") != "application/json":
+            return self.reply(403, {"error": "Not allowed."})
+        try:
+            if name == "logout":
+                Login.sessions.pop(self.token(), None)
+                return self.reply(200, {}, cookie="timesheet=; Max-Age=0")
+            token = Login.enter(self.body().get("password") or "")
+            self.reply(200, {}, cookie="timesheet=%s; Max-Age=%d" % (token, SESSION_DAYS * 86400))
+        except Bad as e:
+            self.reply(400, {"error": str(e)})
+        except ValueError:
+            self.reply(400, {"error": "Unexpected data."})
+
     def do_POST(self):
+        path = urlparse(self.path).path[len("/api/"):]
+        if SERVER and path in ("login", "logout"):
+            return self.log_in_or_out(path)
+
         def work(c):
             name = urlparse(self.path).path[len("/api/"):]
             action = ACTIONS.get(name)
-            if not action and name != "stop":
+            if not action and (name != "stop" or SERVER):
                 return 404, {"error": "Not found"}
             if self.headers.get("Content-Type") != "application/json":
                 return 415, {"error": "JSON only"}
             if name == "stop":
                 self.stop = True
                 return 200, {}
-            saved = action(c, json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)))))
+            saved = action(c, self.body())
             return 200, dict(state(c), saved=saved)
         self.handle_request(work)
         if self.stop:   # the page has its answer; same effect as Ctrl+C
@@ -470,30 +599,57 @@ class Server(ThreadingHTTPServer):
 
 
 def backup():
-    folder = os.path.join(os.path.dirname(DB), "backups")
+    """A copy of the database when the newest one is BACKUP_DAYS old. Keeps the last 60."""
+    folder = os.path.join(os.path.dirname(os.path.abspath(DB)), "backups")
     os.makedirs(folder, exist_ok=True)
+    made = sorted(f for f in os.listdir(folder) if re.fullmatch(r"timesheet-\d{4}-\d\d-\d\d\.db", f))
+    if made and (date.today() - date.fromisoformat(made[-1][10:20])).days < BACKUP_DAYS:
+        return
     target = os.path.join(folder, "timesheet-%s.db" % date.today().isoformat())
-    if not os.path.exists(target):
-        a, b = sqlite3.connect(DB), sqlite3.connect(target)
-        a.backup(b)
-        a.close(), b.close()
-    for old in sorted(f for f in os.listdir(folder) if re.fullmatch(r"timesheet-\d{4}-\d\d-\d\d\.db", f))[:-60]:
+    a, b = sqlite3.connect(DB, timeout=30), sqlite3.connect(target + ".new")
+    a.backup(b)
+    a.close(), b.close()
+    os.replace(target + ".new", target)
+    for old in made[:-59]:
         os.remove(os.path.join(folder, old))
 
 
+def keep_backing_up():
+    while True:
+        time.sleep(3600)
+        try:
+            backup()
+        except Exception as e:
+            sys.stderr.write("Backup failed: %r\n" % e)
+
+
+def interrupt(*_):
+    raise KeyboardInterrupt
+
+
 if __name__ == "__main__":
+    if "--set-password" in sys.argv:
+        sys.exit(set_password())
+    show = not SERVER and "--no-browser" not in sys.argv
     setup()
     backup()
     url = "http://localhost:%d" % PORT
     try:
-        server = Server(("127.0.0.1", PORT), Handler)
+        server = Server((LISTEN, PORT), Handler)
     except OSError:
         print("Port %d is in use, so the app is probably already running. Opening %s" % (PORT, url))
-        if "--no-browser" not in sys.argv:
+        if show:
             webbrowser.open(url)
-        sys.exit(0)
-    print("Timesheet Clarity running at %s  (Ctrl+C stops it)" % url)
-    if "--no-browser" not in sys.argv:
+        sys.exit(1 if SERVER else 0)
+    signal.signal(signal.SIGTERM, interrupt)   # how Docker stops a program
+    threading.Thread(target=keep_backing_up, daemon=True).start()
+    if SERVER:
+        print("Timesheet Clarity running for other devices on port %d" % PORT)
+        if not Login.stored():
+            print("No password yet. Set one with: python app.py --set-password")
+    else:
+        print("Timesheet Clarity running at %s  (Ctrl+C stops it)" % url)
+    if show:
         threading.Timer(0.5, webbrowser.open, [url]).start()
     try:
         server.serve_forever()
