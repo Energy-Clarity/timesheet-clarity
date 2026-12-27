@@ -6,6 +6,7 @@ A small timesheet and invoicing overview for freelancers and consultants. It run
 - Hourly rates per client and a km rate, each valid for a period.
 - Overview of what is still to be invoiced, per client and per month or quarter. Mark it as invoiced in one step, or undo it.
 - Fixed fees: enter the amount you really invoiced and compare it with your logged hours, including the actual rate per hour.
+- A separate layout on phones, made for logging hours: choose a client, tap a day, fill in hours, location and comment.
 - Monthly timesheet per client as PDF, and an export of everything to CSV.
 
 ## Start
