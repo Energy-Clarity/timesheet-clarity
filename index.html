@@ -270,7 +270,7 @@ settings(){
     <table><thead><tr><th>Rate from<th>Until<th>EUR/h<th></thead><tbody>${R.map((r,i)=>`<tr><td>${nice(r.start)}<td>${R[i+1]?nice(iso(new Date(utc(R[i+1].start)-864e5))):`<span class="soft">no end</span>`}<td>${F2.format(r.rate)}<td class="n">${R.length>1?`<button class="link small" data-do="ratedel" data-id="${c.id}" data-start="${r.start}">Remove</button>`:""}`).join("")}
     <tr><td colspan="2"><input type="date" name="start" aria-label="New rate from"><td><input name="rate" inputmode="decimal" placeholder="New rate" aria-label="New rate"><td class="n"><button data-do="rate" data-id="${c.id}">Add</button></table></div>`}).join("")}</div>
   <p class="soft small">A rate runs until the next one starts. Changes also apply to lines you have not invoiced yet. Invoiced lines and lines with their own rate stay as they are. To correct a rate, add it again with the same From date.</p>
-  <h2>Kilometervergoeding</h2><div class="card"><table><thead><tr><th>From<th>To<th>EUR/km<th></thead><tbody>
+  <h2>Kilometer reimbursement rate</h2><div class="card"><table><thead><tr><th>From<th>To<th>EUR/km<th></thead><tbody>
   <tr data-km><td><input type="date" name="start" value="${nk}" aria-label="From"><td><input type="date" name="stop" value="${nk&&lastDay(shift(nk.slice(0,7),2))}" aria-label="To"><td><input name="rate" inputmode="decimal" aria-label="EUR per km"><td class="n"><button data-do="km">Add</button>
   ${S.km_rates.map(k=>`<tr><td>${nice(k.start)}<td>${nice(k.stop)}<td>${F4.format(k.rate)}<td class="n"><button class="link small" data-do="kmdel" data-start="${k.start}">Remove</button>`).join("")}</table></div>
   <p class="soft small">To correct a rate, add it again with the same From date. Lines not invoiced yet are updated.</p>`;
